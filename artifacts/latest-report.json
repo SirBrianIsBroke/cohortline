@@ -1,0 +1,219 @@
+{
+  "project": "Northstar product platform",
+  "environment": "production",
+  "flags": [
+    {
+      "id": "flag_ai_briefing",
+      "key": "ai-briefing-card",
+      "name": "AI briefing card",
+      "description": "Progressively releases a contextual project briefing while preserving an enterprise preview lane.",
+      "environment": "production",
+      "status": "active",
+      "enabled": true,
+      "version": 9,
+      "salt": "cohortline-ai-briefing-2026-08",
+      "rolloutBps": 3500,
+      "offVariantKey": "off",
+      "variants": [
+        {
+          "key": "off",
+          "label": "Current experience",
+          "value": false,
+          "weightBps": 0
+        },
+        {
+          "key": "on",
+          "label": "AI briefing enabled",
+          "value": true,
+          "weightBps": 10000
+        }
+      ],
+      "rules": [
+        {
+          "id": "rule_enterprise_preview",
+          "priority": 1,
+          "attribute": "plan",
+          "operator": "equals",
+          "value": "enterprise",
+          "variantKey": "on",
+          "description": "Enterprise preview lane"
+        },
+        {
+          "id": "rule_team_regions",
+          "priority": 2,
+          "attribute": "region",
+          "operator": "in",
+          "value": [
+            "us-east",
+            "us-west"
+          ],
+          "variantKey": "on",
+          "description": "Approved regional cohort"
+        }
+      ],
+      "updatedAt": "2026-08-30T13:18:00.000Z"
+    },
+    {
+      "id": "flag_command_palette",
+      "key": "command-palette-v2",
+      "name": "Command palette onboarding",
+      "description": "Tests a guided command palette against the current keyboard-first onboarding.",
+      "environment": "production",
+      "status": "active",
+      "enabled": true,
+      "version": 14,
+      "salt": "cohortline-command-palette-2026-08",
+      "rolloutBps": 5000,
+      "offVariantKey": "control",
+      "variants": [
+        {
+          "key": "control",
+          "label": "Keyboard first",
+          "value": "keyboard-first",
+          "weightBps": 5000
+        },
+        {
+          "key": "guided",
+          "label": "Guided palette",
+          "value": "guided-palette",
+          "weightBps": 5000
+        }
+      ],
+      "rules": [],
+      "updatedAt": "2026-08-29T18:42:00.000Z"
+    }
+  ],
+  "report": {
+    "experiment": {
+      "id": "exp_command_palette",
+      "flagId": "flag_command_palette",
+      "name": "Guided command palette activation",
+      "hypothesis": "Showing a guided palette during onboarding increases first-session activation without harming reliability.",
+      "primaryMetric": "first_session_activation",
+      "controlVariant": "control",
+      "treatmentVariant": "guided",
+      "expectedWeights": {
+        "control": 0.5,
+        "guided": 0.5
+      },
+      "minimumSampleSizePerVariant": 1500,
+      "maximumErrorRateIncrease": 0.005,
+      "maximumLatencyIncreasePercent": 8,
+      "currentRolloutBps": 5000,
+      "startedAt": "2026-08-18T14:00:00.000Z",
+      "status": "running"
+    },
+    "control": {
+      "variant": "control",
+      "assigned": 3042,
+      "conversions": 328,
+      "conversionRate": 0.10782380013149244,
+      "conversionInterval": {
+        "low": 0.09729232226266532,
+        "high": 0.1193445507776136
+      },
+      "errors": 60,
+      "errorRate": 0.01972386587771203,
+      "averageLatencyMs": 430.6962524654832
+    },
+    "treatment": {
+      "variant": "guided",
+      "assigned": 3158,
+      "conversions": 428,
+      "conversionRate": 0.13552881570614314,
+      "conversionInterval": {
+        "low": 0.12403242178529815,
+        "high": 0.14791086594929306
+      },
+      "errors": 53,
+      "errorRate": 0.016782773907536415,
+      "averageLatencyMs": 446.2894236858771
+    },
+    "absoluteLift": 0.0277050155746507,
+    "relativeLift": 0.2569471261527056,
+    "differenceInterval": {
+      "low": 0.011456758962852889,
+      "high": 0.04395327218644851
+    },
+    "pValue": 0.0008596259692570385,
+    "sampleRatioPValue": 0.14069679228719423,
+    "sampleSizeMet": true,
+    "guardrails": [
+      {
+        "id": "sample-size",
+        "label": "Minimum sample per variant",
+        "observed": "3,042 subjects",
+        "threshold": "≥ 1,500",
+        "status": "clear"
+      },
+      {
+        "id": "sample-ratio",
+        "label": "Sample ratio mismatch",
+        "observed": "p=0.1407",
+        "threshold": "p ≥ 0.001",
+        "status": "clear"
+      },
+      {
+        "id": "error-rate",
+        "label": "Error rate increase",
+        "observed": "-0.29 pts",
+        "threshold": "≤ 0.50 pts",
+        "status": "clear"
+      },
+      {
+        "id": "latency",
+        "label": "Average latency increase",
+        "observed": "+3.6%",
+        "threshold": "≤ +8%",
+        "status": "clear"
+      }
+    ],
+    "verdict": "RAMP",
+    "generatedAt": "2026-08-30T23:18:55.031Z"
+  },
+  "gate": {
+    "decision": "advance",
+    "currentRolloutBps": 5000,
+    "nextRolloutBps": 10000,
+    "reason": "Primary metric improved and every guardrail is clear. Advance to 100%."
+  },
+  "audit": [
+    {
+      "id": 3,
+      "action": "flag.updated",
+      "actor": "brian@forge",
+      "detail": {
+        "flagKey": "ai-briefing-card",
+        "rule": "Approved regional cohort"
+      },
+      "createdAt": "2026-08-30T13:18:00.000Z"
+    },
+    {
+      "id": 2,
+      "action": "rollout.advanced",
+      "actor": "release-bot",
+      "detail": {
+        "flagKey": "command-palette-v2",
+        "fromBps": 2500,
+        "toBps": 5000,
+        "gates": "clear"
+      },
+      "createdAt": "2026-08-29T18:42:00.000Z"
+    },
+    {
+      "id": 1,
+      "action": "experiment.started",
+      "actor": "brian@forge",
+      "detail": {
+        "experimentId": "exp_command_palette",
+        "rolloutBps": 500
+      },
+      "createdAt": "2026-08-18T14:00:00.000Z"
+    }
+  ],
+  "traffic": {
+    "assignments": 6200,
+    "events": 7069,
+    "duplicatesRejected": 0
+  }
+}
