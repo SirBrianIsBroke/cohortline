@@ -17,4 +17,4 @@ I will acknowledge a complete report as soon as practical and coordinate disclos
 
 ## Demo boundary
 
-This repository uses a visible demo write key, deterministic fixture data, and no user authentication. Do not deploy it as a production feature-flag or experimentation service without authenticated identities, tenant authorization, scoped and rotated service credentials, TLS, abuse protection, audit retention controls, encrypted sensitive attributes, and a security review of event ingestion and configuration distribution.
+The overview starts an eight-hour demo session. Send its cookie and an allowed Origin on writes. The stream sends refresh notifications only. Set `COHORTLINE_DEMO_KEY` to restrict mutations to server clients using `x-cohortline-key`. Set `COHORTLINE_ORIGIN` to the exact HTTPS origin behind a proxy. The demo uses one shared fictional workspace. Before using private data, enforce verified per-user roles, tenant isolation, TLS and audit retention.

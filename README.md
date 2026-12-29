@@ -126,10 +126,10 @@ Cohortline treats allocation and experiment evidence as separate contracts:
 | `POST` | `/api/evaluate` | Explain a flag decision for one identity. |
 | `POST` | `/api/experiments/:id/assign` | Create or return a sticky assignment. |
 | `POST` | `/api/events/batch` | Ingest up to 100 idempotent metric events. |
-| `POST` | `/api/flags/:key/rollout` | Apply a versioned rollout boundary. |
+| `POST` | `/api/flags/:key/rollout` | Submit `rolloutBps` and the flag's `expectedVersion`. Stale versions return 409. |
 | `GET` | `/api/stream` | Stream flag updates to connected consoles with SSE. |
 
-Write routes use `x-cohortline-key: demo_write_key` in this local MVP. That value is intentionally non-secret and must not be reused as production authentication.
+The overview starts an eight-hour demo session. Send its cookie and an allowed Origin on writes. The stream sends refresh notifications only. Set `COHORTLINE_DEMO_KEY` to restrict mutations to server clients using `x-cohortline-key`. Set `COHORTLINE_ORIGIN` to the exact HTTPS origin behind a proxy.
 
 ## Engineering decisions
 
@@ -172,7 +172,7 @@ Desktop and mobile browser QA also covers the rendered evidence dashboard, targe
 - Statistical tests use a fixed frequentist contract rather than sequential testing or variance reduction.
 - Binary conversions are attributed by unique subject; event windows and late-arriving attribution are not modeled.
 - SQLite and in-process SSE fit one service node. A distributed control plane needs a shared database and cross-node fanout.
-- The demo write key is not user authentication, authorization, key rotation, or tenant isolation.
+- The shared fixture session does not establish a real operator identity.
 - Flag prerequisites, mutual exclusion groups, holdouts, and experiment namespaces are not included yet.
 - The seeded dataset is deterministic and deliberately fictional.
 

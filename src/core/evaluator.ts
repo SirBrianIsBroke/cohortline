@@ -8,6 +8,7 @@ import type {
 } from './types.js';
 
 function matchesRule(rule: TargetingRule, identity: EvaluationIdentity): boolean {
+  if (!Object.hasOwn(identity.attributes, rule.attribute)) return false;
   const observed = identity.attributes[rule.attribute];
   if (observed === undefined) return false;
   if (rule.operator === 'equals') return String(observed) === String(rule.value);

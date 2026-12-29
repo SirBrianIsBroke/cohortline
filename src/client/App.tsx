@@ -153,10 +153,10 @@ export function App({ initialOverview }: AppProps) {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-cohortline-key': 'demo_write_key',
         },
-        body: JSON.stringify({ rolloutBps: overview.gate.nextRolloutBps }),
+        body: JSON.stringify({ rolloutBps: overview.gate.nextRolloutBps, expectedVersion: experimentFlag.version }),
       });
+      if (response.status === 409) throw new Error('This flag changed. Refresh before applying a rollout.');
       if (!response.ok) throw new Error('Rollout update failed.');
       const nextOverview = await fetch('/api/overview').then((result) => result.json() as Promise<Overview>);
       setOverview(nextOverview);

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import Database from 'better-sqlite3';
 import { evaluateFlag } from '../core/evaluator.js';
 import { evaluateRolloutGate } from '../core/gate.js';
@@ -64,6 +65,8 @@ function eventFrom(row: EventRow): MetricEvent {
     occurredAt: row.occurred_at,
   };
 }
+
+export class Conflict extends Error {}
 
 export class CohortlineStore {
   private readonly db: Database.Database;
@@ -225,13 +228,13 @@ export class CohortlineStore {
 
   evaluate(flagKey: string, identity: EvaluationIdentity) {
     const flag = this.getFlag(flagKey);
-    if (!flag) throw new Error(`Unknown flag ${flagKey}.`);
+    if (!flag) throw new Conflict('Unknown flag.');
     return evaluateFlag(flag, identity);
   }
 
   assign(experimentId: string, identity: EvaluationIdentity) {
     const experiment = this.getExperiment(experimentId);
-    if (!experiment) throw new Error(`Unknown experiment ${experimentId}.`);
+    if (!experiment) throw new Conflict('Unknown experiment.');
     const flag = this.getFlags().find((item) => item.id === experiment.flagId);
     if (!flag) throw new Error(`Experiment ${experimentId} has no flag.`);
     const existing = this.db.prepare(`
@@ -266,10 +269,15 @@ export class CohortlineStore {
       INSERT OR IGNORE INTO metric_events(event_id, experiment_id, subject_key, kind, value, occurred_at)
       VALUES (?, ?, ?, ?, ?, ?)
     `);
+    const assignment = this.db.prepare('SELECT 1 FROM assignments WHERE experiment_id = ? AND subject_key = ?');
+    const previous = this.db.prepare('SELECT * FROM metric_events WHERE event_id = ?');
     let accepted = 0;
     let duplicates = 0;
     this.db.transaction(() => {
       for (const event of events) {
+        if (!assignment.get(event.experimentId, event.subjectKey)) {
+          throw new Conflict('A metric requires a matching experiment assignment.');
+        }
         const result = insert.run(
           event.eventId,
           event.experimentId,
@@ -279,7 +287,13 @@ export class CohortlineStore {
           event.occurredAt,
         );
         if (result.changes === 1) accepted += 1;
-        else duplicates += 1;
+        else {
+          const row = previous.get(event.eventId) as EventRow | undefined;
+          if (!row || !isDeepStrictEqual(eventFrom(row), event)) {
+            throw new Conflict('Metric ID already used for another event.');
+          }
+          duplicates += 1;
+        }
       }
       if (duplicates > 0) {
         this.db.prepare(`
@@ -290,9 +304,9 @@ export class CohortlineStore {
     return { accepted, duplicates };
   }
 
-  updateRollout(flagKey: string, rolloutBps: number, actor: string): FeatureFlag {
+  updateRollout(flagKey: string, rolloutBps: number, actor: string, expectedVersion?: number): FeatureFlag {
     const flag = this.getFlag(flagKey);
-    if (!flag) throw new Error(`Unknown flag ${flagKey}.`);
+    if (!flag) throw new Conflict('Unknown flag.');
     const previous = flag.rolloutBps;
     const updated: FeatureFlag = {
       ...flag,
@@ -301,8 +315,12 @@ export class CohortlineStore {
       updatedAt: new Date().toISOString(),
     };
     this.db.transaction(() => {
-      this.db.prepare('UPDATE flags SET data_json = ? WHERE flag_key = ?')
-        .run(JSON.stringify(updated), flagKey);
+      const result = this.db.prepare(`
+        UPDATE flags SET data_json = ? WHERE flag_key = ? AND json_extract(data_json, '$.version') = ?
+      `).run(JSON.stringify(updated), flagKey, expectedVersion ?? flag.version);
+      if (!result.changes || (expectedVersion !== undefined && flag.version !== expectedVersion)) {
+        throw new Conflict('The rollout changed. Refresh the flag before applying a new boundary.');
+      }
       const experiment = this.getExperiment(commandPaletteExperiment.id);
       if (experiment?.flagId === flag.id) {
         const updatedExperiment = { ...experiment, currentRolloutBps: rolloutBps };
